@@ -8,9 +8,15 @@ namespace l4w {
 
 CNString splitChineseString(std::string const& src) {
   CNString result;
+  if (src.empty()) {
+    throw std::invalid_argument("待拆分的字符串是空的");
+  }
   Convertor conv(face_utf8, face_gb2312);
   Convertor conv2(face_gb2312, face_utf8);
   std::string gb2312 = conv.convert(src);
+  if (gb2312.empty() || gb2312.size() % 2 != 0) {
+    throw std::runtime_error("无法将输入拆分为合法的汉字序列");
+  }
   for (std::size_t i = 0; i < gb2312.size(); i += 2) {
     char chs[3] = { gb2312[i], gb2312[i + 1], '\0' };
     auto str = conv2.convert(chs);
@@ -76,21 +82,44 @@ Table8x2::Table8x2() {
 
 CNStringList Table8x2::analyze(std::string const& cn_year,
     std::string const& cn_month, std::string const& cn_day, int hour) {
-  _8x2.push_back(splitChineseString(cn_year));
-  _8x2.push_back(splitChineseString(cn_month));
-  _8x2.push_back(splitChineseString(cn_day));
-  // 根据时间推算时辰
+  if (hour < 0 || hour > 23) {
+    throw std::out_of_range("小时必须在 0 到 23 之间");
+  }
+  // 每次排盘都是独立的，先清空上一次的结果，避免重复调用时累加
+  _8x2.clear();
+
+  CNString year = splitChineseString(cn_year);
+  CNString month = splitChineseString(cn_month);
+  CNString day = splitChineseString(cn_day);
+  if (year.size() != 2 || month.size() != 2 || day.size() != 2) {
+    throw std::invalid_argument("年、月、日干支必须各由两个汉字组成");
+  }
+  _8x2.push_back(year);
+  _8x2.push_back(month);
+  _8x2.push_back(day);
+
+  // 根据时间推算时辰（子时覆盖 23:00 和 0:00，其余时辰覆盖两小时）
+  bool hourFound = false;
   for (HourToCNHour::const_iterator i = _hourToCnHour.begin();
        i != _hourToCnHour.end(); ++i) {
-    if (hour >= i->first && hour < i->first + 2) {
+    bool matched = i->first == 23
+        ? (hour == 23 || hour == 0)
+        : (hour >= i->first && hour < i->first + 2);
+    if (matched) {
       _8x2.push_back({ "", i->second });
+      hourFound = true;
+      break;
     }
   }
-  // 23:00的数据单独在这里加上
-  if (_8x2.size() < 4)
-    _8x2.push_back({ "", _hourToCnHour[23] });
+  if (!hourFound) {
+    throw std::runtime_error("无法计算出八字中的时辰");
+  }
   // 计算第7个字
-  auto rec = _dayTable[_8x2[3][1]];
+  auto tableIt = _dayTable.find(_8x2[3][1]);
+  if (tableIt == _dayTable.end()) {
+    throw std::runtime_error("无法计算出八字中的第七个字");
+  }
+  auto const& rec = tableIt->second;
   bool found = false;
   for (auto i = rec.begin(); i != rec.end(); ++i) {
     auto it = std::find(i->index.begin(), i->index.end(), _8x2[2][0]);
