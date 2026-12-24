@@ -1,5 +1,5 @@
-#ifndef __CALENDAR_TYPE_H__
-#define __CALENDAR_TYPE_H__
+#ifndef L4W_CALENDAR_TYPE_H_
+#define L4W_CALENDAR_TYPE_H_
 
 #include <map>
 #include <string>
@@ -23,12 +23,7 @@ inline bool operator<(CalendarKey const& lhs, CalendarKey const& rhs) {
   if (lhs.month > rhs.month)
     return false;
 
-  if (lhs.day < rhs.day)
-    return true;
-  if (lhs.day > rhs.day)
-    return false;
-
-  return true;
+  return lhs.day < rhs.day;
 }
 
 inline bool operator==(CalendarKey const& lhs, CalendarKey const& rhs) {

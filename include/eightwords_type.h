@@ -1,5 +1,5 @@
-#ifndef __EIGHT_WORDS_TYPE_H__
-#define __EIGHT_WORDS_TYPE_H__
+#ifndef L4W_EIGHTWORDS_TYPE_H_
+#define L4W_EIGHTWORDS_TYPE_H_
 
 #include <map>
 #include <string>

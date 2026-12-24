@@ -1,5 +1,5 @@
-#ifndef __L4W_CALENDAR_DATA__
-#define __L4W_CALENDAR_DATA__
+#ifndef L4W_CALENDAR_DATA_
+#define L4W_CALENDAR_DATA_
 
 #include <sqlite3.h>
 

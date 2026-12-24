@@ -17,7 +17,7 @@ std::string Convertor::face_to_string(face f) {
   case face_gbk:
     return "gbk";
   }
-  return "utf-8";
+  throw std::invalid_argument("未知的字符集枚举值");
 }
 
 Convertor::Convertor(face in_face, face out_face) {
@@ -44,7 +44,7 @@ std::string Convertor::convert(std::string const& src) {
     throw std::runtime_error("转换输入的字符串是空的");
   }
   char const* sz_src = src.c_str();
-  size_t len_src = src.size() + 1;
+  size_t len_src = src.size();
   std::string result;
   while (len_src > 0) {
     std::size_t capacity = len_src * 3;

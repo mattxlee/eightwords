@@ -1,5 +1,5 @@
-#ifndef __FACE_CONVERTER_H__
-#define __FACE_CONVERTER_H__
+#ifndef L4W_FACE_CONVERTER_H_
+#define L4W_FACE_CONVERTER_H_
 
 #include <iconv.h>
 
@@ -15,6 +15,8 @@ public:
 
   Convertor(face in_face, face out_face);
   ~Convertor();
+  Convertor(Convertor const&) = delete;
+  Convertor& operator=(Convertor const&) = delete;
   std::string convert(std::string const& src);
 
 private:

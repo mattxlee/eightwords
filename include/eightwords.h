@@ -1,5 +1,5 @@
-#ifndef __EIGHT_WORDS_H__
-#define __EIGHT_WORDS_H__
+#ifndef L4W_EIGHTWORDS_H_
+#define L4W_EIGHTWORDS_H_
 
 #include <string>
 
@@ -17,7 +17,6 @@ public:
 private:
   CNTimeDayTable _dayTable;
   HourToCNHour _hourToCnHour;
-  CNStringList _8x2;
 };
 
 } // namespace l4w

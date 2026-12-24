@@ -1,17 +1,41 @@
+#include <memory>
 #include <sstream>
 
 #include "calendar.h"
 
 namespace l4w {
 
+namespace {
+
+struct StmtDeleter {
+  void operator()(sqlite3_stmt* stmt) const {
+    sqlite3_finalize(stmt);
+  }
+};
+
+typedef std::unique_ptr<sqlite3_stmt, StmtDeleter> StmtPtr;
+
+} // namespace
+
 Calendar::Calendar(std::string const& dbFile) {
-  CC(sqlite3_open(dbFile.c_str(), &m_sqlite3));
+  int ret = sqlite3_open(dbFile.c_str(), &m_sqlite3);
+  if (ret != SQLITE_OK) {
+    std::string err = m_sqlite3 ? sqlite3_errmsg(m_sqlite3) : "未知错误";
+    if (m_sqlite3) {
+      sqlite3_close(m_sqlite3);
+      m_sqlite3 = nullptr;
+    }
+    throw std::runtime_error("sqlite error: " + err);
+  }
 }
 
 Calendar::~Calendar() {
-  try {
-    CC(sqlite3_close(m_sqlite3));
-  } catch (...) { }
+  if (m_sqlite3) {
+    try {
+      CC(sqlite3_close(m_sqlite3));
+    } catch (...) { }
+    m_sqlite3 = nullptr;
+  }
 }
 
 Calendar::Calendar(Calendar&& rhs) noexcept
@@ -21,6 +45,9 @@ Calendar::Calendar(Calendar&& rhs) noexcept
 
 Calendar& Calendar::operator=(Calendar&& rhs) noexcept {
   if (&rhs != this) {
+    if (m_sqlite3) {
+      sqlite3_close(m_sqlite3);
+    }
     m_sqlite3 = rhs.m_sqlite3;
     rhs.m_sqlite3 = nullptr;
   }
@@ -28,29 +55,28 @@ Calendar& Calendar::operator=(Calendar&& rhs) noexcept {
 }
 
 CalendarDay Calendar::queryChineseDay(int year, int month, int day) {
-  sqlite3_stmt* stmt;
+  sqlite3_stmt* rawStmt = nullptr;
   CC(sqlite3_prepare(m_sqlite3,
       "select cn_year, cn_month, cn_day from calendar where `year` = ? and "
       "`month` = ? and `day` = ?",
-      -1, &stmt, nullptr));
-  CC(sqlite3_bind_int(stmt, 1, year));
-  CC(sqlite3_bind_int(stmt, 2, month));
-  CC(sqlite3_bind_int(stmt, 3, day));
+      -1, &rawStmt, nullptr));
+  StmtPtr stmt(rawStmt);
+  CC(sqlite3_bind_int(stmt.get(), 1, year));
+  CC(sqlite3_bind_int(stmt.get(), 2, month));
+  CC(sqlite3_bind_int(stmt.get(), 3, day));
 
   CalendarDay chinaDay;
 
-  int ret = sqlite3_step(stmt);
+  int ret = sqlite3_step(stmt.get());
   if (ret == SQLITE_ROW) {
     // 找到
     chinaDay.chinaYear
-        = reinterpret_cast<char const*>(sqlite3_column_text(stmt, 0));
+        = reinterpret_cast<char const*>(sqlite3_column_text(stmt.get(), 0));
     chinaDay.chinaMonth
-        = reinterpret_cast<char const*>(sqlite3_column_text(stmt, 1));
+        = reinterpret_cast<char const*>(sqlite3_column_text(stmt.get(), 1));
     chinaDay.chinaDay
-        = reinterpret_cast<char const*>(sqlite3_column_text(stmt, 2));
-    CC(sqlite3_finalize(stmt));
+        = reinterpret_cast<char const*>(sqlite3_column_text(stmt.get(), 2));
   } else {
-    CC(sqlite3_finalize(stmt));
     throw std::runtime_error("无法查询农历");
   }
 

@@ -6,6 +6,8 @@
 
 namespace l4w {
 
+namespace {
+
 CNString splitChineseString(std::string const& src) {
   CNString result;
   if (src.empty()) {
@@ -24,6 +26,8 @@ CNString splitChineseString(std::string const& src) {
   }
   return result;
 }
+
+} // namespace
 
 Table8x2::Table8x2() {
   // 甲子 丙子 戊子 庚子 壬子
@@ -85,18 +89,17 @@ CNStringList Table8x2::analyze(std::string const& cn_year,
   if (hour < 0 || hour > 23) {
     throw std::out_of_range("小时必须在 0 到 23 之间");
   }
-  // 每次排盘都是独立的，先清空上一次的结果，避免重复调用时累加
-  _8x2.clear();
 
+  CNStringList result;
   CNString year = splitChineseString(cn_year);
   CNString month = splitChineseString(cn_month);
   CNString day = splitChineseString(cn_day);
   if (year.size() != 2 || month.size() != 2 || day.size() != 2) {
     throw std::invalid_argument("年、月、日干支必须各由两个汉字组成");
   }
-  _8x2.push_back(year);
-  _8x2.push_back(month);
-  _8x2.push_back(day);
+  result.push_back(year);
+  result.push_back(month);
+  result.push_back(day);
 
   // 根据时间推算时辰（子时覆盖 23:00 和 0:00，其余时辰覆盖两小时）
   bool hourFound = false;
@@ -106,7 +109,7 @@ CNStringList Table8x2::analyze(std::string const& cn_year,
         ? (hour == 23 || hour == 0)
         : (hour >= i->first && hour < i->first + 2);
     if (matched) {
-      _8x2.push_back({ "", i->second });
+      result.push_back({ "", i->second });
       hourFound = true;
       break;
     }
@@ -115,25 +118,26 @@ CNStringList Table8x2::analyze(std::string const& cn_year,
     throw std::runtime_error("无法计算出八字中的时辰");
   }
   // 计算第7个字
-  auto tableIt = _dayTable.find(_8x2[3][1]);
+  auto tableIt = _dayTable.find(result[3][1]);
   if (tableIt == _dayTable.end()) {
     throw std::runtime_error("无法计算出八字中的第七个字");
   }
   auto const& rec = tableIt->second;
   bool found = false;
   for (auto i = rec.begin(); i != rec.end(); ++i) {
-    auto it = std::find(i->index.begin(), i->index.end(), _8x2[2][0]);
+    auto it = std::find(i->index.begin(), i->index.end(), result[2][0]);
     if (it != i->index.end()) {
       // 找到，填充完成
       found = true;
-      _8x2[3][0] = i->value;
+      result[3][0] = i->value;
+      break;
     }
   }
   if (!found) {
     throw std::runtime_error("无法计算出八字中的第七个字");
   }
   // 返回
-  return _8x2;
+  return result;
 }
 
 } // namespace l4w
